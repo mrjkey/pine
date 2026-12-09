@@ -214,8 +214,9 @@ func TestHintsShowNoKeyThatTheScreenCaptures(t *testing.T) {
 	result, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'D'}})
 	m = result.(Model)
 	hints = m.viewHints()
-	if strings.TrimSpace(hints) != "" || strings.Count(hints, "\n") != 0 {
-		t.Errorf("hints with the confirmation dialog open = %q, want one empty line", hints)
+	// A book plays, so the line of the player keys stays, empty.
+	if strings.TrimSpace(hints) != "" || strings.Count(hints, "\n") != 1 {
+		t.Errorf("hints with the confirmation dialog open = %q, want two empty lines", hints)
 	}
 }
 

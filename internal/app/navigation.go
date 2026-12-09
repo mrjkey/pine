@@ -60,6 +60,11 @@ func (m Model) screenHeight() int {
 			h -= captionLineHeight
 		}
 	}
+	// One hint line is in the layout of each screen. The keys of the
+	// player take a second line while a book plays (viewHints).
+	if m.isPlaying() && m.viewHints() != "" {
+		h--
+	}
 	if h < 0 {
 		return 0
 	}

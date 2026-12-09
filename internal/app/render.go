@@ -149,7 +149,7 @@ func (m Model) overlayPaletteModal(content string) string {
 func (m Model) restoreFooter(content, hints, caption, footer string) string {
 	lines := strings.Split(content, "\n")
 
-	hintLine := ""
+	var hintLines []string
 	captionLine := ""
 	footerLine := ""
 	if footer != "" {
@@ -163,9 +163,11 @@ func (m Model) restoreFooter(content, hints, caption, footer string) string {
 		captionLine = ansi.Truncate(captionLine, m.width-1, "")
 	}
 	if hints != "" {
-		hintLine = lipgloss.NewStyle().Width(m.width - 1).Render(hints)
-		hintLine = strings.Split(hintLine, "\n")[0]
-		hintLine = ansi.Truncate(hintLine, m.width-1, "")
+		for _, h := range strings.Split(hints, "\n") {
+			line := lipgloss.NewStyle().Width(m.width - 1).Render(h)
+			line = strings.Split(line, "\n")[0]
+			hintLines = append(hintLines, ansi.Truncate(line, m.width-1, ""))
+		}
 	}
 
 	idx := len(lines) - 1
@@ -175,9 +177,9 @@ func (m Model) restoreFooter(content, hints, caption, footer string) string {
 		}
 		idx--
 	}
-	if hintLine != "" {
+	for i := len(hintLines) - 1; i >= 0; i-- {
 		if idx >= 0 {
-			lines[idx] = hintLine
+			lines[idx] = hintLines[i]
 		}
 		idx--
 	}
@@ -323,26 +325,30 @@ func (m Model) viewHints() string {
 		return ""
 	}
 
+	// The keys of the player go to a second line, so that one line does not
+	// hold every key.
+	var playerParts []string
 	if m.isPlaying() && !capturesKeys {
-		parts = append(parts, key("space", "pause"))
-		parts = append(parts, key("h/l", "seek"))
-		parts = append(parts, key("-/+", "speed"))
-		parts = append(parts, key("[/]", "vol"))
-		parts = append(parts, key("S", "sleep"))
+		playerParts = append(playerParts, key("space", "pause"))
+		playerParts = append(playerParts, key("h/l", fmt.Sprintf("±%ds", m.config.Player.SeekSeconds)))
+		playerParts = append(playerParts, key("-/+", "speed"))
+		playerParts = append(playerParts, key("[/]", "vol"))
+		playerParts = append(playerParts, key("S", "sleep"))
 		if len(m.queue) > 0 {
-			parts = append(parts, key(">", "next queued"))
+			playerParts = append(playerParts, key(">", "next queued"))
 		}
 		if len(m.chapters) > 0 {
-			parts = append(parts, key("C", "chapters"))
+			playerParts = append(playerParts, key("C", "chapters"))
 		}
 		if len(m.captionCues) > 0 {
-			parts = append(parts, key("c", "captions"))
+			playerParts = append(playerParts, key("c", "captions"))
 		}
 	}
 	if len(m.queue) > 0 {
 		parts = append(parts, m.styles.Muted.Render(fmt.Sprintf("%d queued", len(m.queue))))
 	}
 	if !capturesKeys {
+		parts = append(parts, key(",", "settings"))
 		parts = append(parts, key("?", "help"))
 	}
 
@@ -350,7 +356,14 @@ func (m Model) viewHints() string {
 	if m.width > 0 {
 		style = style.Width(m.width)
 	}
-	return style.Render(lipgloss.JoinHorizontal(lipgloss.Center, joinWith(parts, sep)...))
+	lines := []string{style.Render(lipgloss.JoinHorizontal(lipgloss.Center, joinWith(parts, sep)...))}
+	// While a book plays the second line is always there, also when it is
+	// empty (a text input gets the keys): screenHeight changes only with
+	// the playback, and propagateSize runs then.
+	if m.isPlaying() {
+		lines = append(lines, style.Render(lipgloss.JoinHorizontal(lipgloss.Center, joinWith(playerParts, sep)...)))
+	}
+	return strings.Join(lines, "\n")
 }
 
 func (m Model) overlayChapterModal(content string) string {

@@ -193,3 +193,21 @@ func TestStepSpeed(t *testing.T) {
 		}
 	}
 }
+
+func TestHintsSplitPlayerKeysOntoSecondLine(t *testing.T) {
+	m := newTestModelAuthenticated()
+	m.width = 160
+	if h := m.viewHints(); strings.Contains(h, "\n") || !strings.Contains(h, ", settings") {
+		t.Fatalf("hints with nothing playing = %q, want one line with ', settings'", h)
+	}
+	m.sessionID = "sess-123"
+	m.player.Playing = true
+	m.config.Player.SeekSeconds = 15
+	lines := strings.Split(m.viewHints(), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("hints while playing have %d lines, want 2", len(lines))
+	}
+	if strings.Contains(lines[0], "pause") || !strings.Contains(lines[1], "pause") || !strings.Contains(lines[1], "±15s") {
+		t.Fatalf("player keys not on the second line:\n%s", strings.Join(lines, "\n"))
+	}
+}
