@@ -48,6 +48,10 @@ type Config struct {
 	Keybinds   KeybindsConfig `toml:"keybinds"`
 	DeviceName string         `toml:"device_name"`
 	DeviceID   string         `toml:"device_id"`
+
+	// Path is the file that Load read, or would read if it existed. Empty
+	// for a config that did not come from Load: SavePlayer then writes nothing.
+	Path string `toml:"-"`
 }
 
 func Default() Config {
@@ -82,6 +86,7 @@ func Load(path string) (Config, error) {
 	if path == "" {
 		return cfg, nil
 	}
+	cfg.Path = path
 
 	data, err := os.ReadFile(path)
 	if err != nil {

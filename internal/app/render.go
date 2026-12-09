@@ -53,6 +53,10 @@ func (m Model) View() string {
 		content = m.overlayChapterModal(content)
 	}
 
+	if m.settingsVisible {
+		content = m.overlayCentered(content, m.viewSettingsOverlay())
+	}
+
 	if m.screen == ScreenDetail {
 		content = m.overlayDetailConfirmModal(content)
 	}
@@ -350,7 +354,11 @@ func (m Model) viewHints() string {
 }
 
 func (m Model) overlayChapterModal(content string) string {
-	overlay := m.viewChapterOverlay()
+	return m.overlayCentered(content, m.viewChapterOverlay())
+}
+
+// overlayCentered draws overlay in the middle of content.
+func (m Model) overlayCentered(content, overlay string) string {
 	if overlay == "" {
 		return content
 	}

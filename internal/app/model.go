@@ -59,16 +59,21 @@ type Model struct {
 	player       player.Model
 
 	// Playback session state
-	sessionID                string
-	itemID                   string
-	episodeID                string
-	timeListened             float64
-	lastPlayingTick          time.Time
-	lastSyncPos              float64
-	playGeneration           uint64
-	chapters                 []abs.Chapter
-	chapterOverlayVisible    bool
-	chapterOverlayIndex      int
+	sessionID             string
+	itemID                string
+	episodeID             string
+	timeListened          float64
+	lastPlayingTick       time.Time
+	lastSyncPos           float64
+	playGeneration        uint64
+	chapters              []abs.Chapter
+	chapterOverlayVisible bool
+	chapterOverlayIndex   int
+
+	// The settings overlay (settings.go).
+	settingsVisible          bool
+	settingsIndex            int
+	settingsStatus           string
 	captionCues              []captions.Cue
 	captionsHidden           bool
 	trackStartOffset         float64
@@ -880,6 +885,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		logger.Info("auto-continuing series", "nextItemID", msg.Item.ID, "title", msg.Item.Media.Metadata.Title)
 		return m.handlePlayCmd(detail.PlayCmd{Item: msg.Item})
 
+	case settingsSavedMsg:
+		return m.handleSettingsSaved(msg)
+
 	case PlaybackErrorMsg:
 		if msg.Err != nil {
 			logger.Error("playback error", "err", msg.Err)
@@ -934,6 +942,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.capturesKeys() {
 			return m.updateScreen(msg)
 		}
+		if m.settingsVisible {
+			return m.handleSettingsKey(msg)
+		}
 		if m.chapterOverlayVisible {
 			if key.Matches(msg, m.keys.Back) {
 				m.closeChapterOverlay()
@@ -972,6 +983,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if key.Matches(msg, m.keys.GlobalPalette) {
 			return m, m.openGlobalPalette()
+		}
+		if key.Matches(msg, m.keys.Settings) {
+			m.closeChapterOverlay()
+			m.openSettings()
+			return m, nil
 		}
 		if key.Matches(msg, m.keys.ChapterOverlay) {
 			if m.canOpenChapterOverlay() {
@@ -1355,6 +1371,7 @@ func (m Model) buildStaticPaletteItems() (player, nav []components.PaletteItem) 
 		components.PaletteItem{Label: "Library", IsHeader: true},
 		components.PaletteItem{Label: scanLabel, Action: components.ActionScanLibrary},
 		components.PaletteItem{Label: "Refresh", Action: components.ActionRefresh},
+		components.PaletteItem{Label: "Settings", Action: components.ActionOpenSettings},
 	)
 
 	if !m.isPlaying() {
@@ -1768,6 +1785,10 @@ func (m Model) handlePaletteAction(action components.PaletteAction, payload, lib
 		// The tick is first, because feedCmdWithin of the tests runs each
 		// command of a batch and gives the command of the last one.
 		return m, tea.Batch(m.scanSpinner.Tick, scanCmd)
+	case components.ActionOpenSettings:
+		m.closeChapterOverlay()
+		m.openSettings()
+		return m, nil
 	case components.ActionRefresh:
 		if m.client == nil {
 			return m, nil

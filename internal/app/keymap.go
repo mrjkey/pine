@@ -17,6 +17,7 @@ type KeyMap struct {
 	SleepTimer     key.Binding
 	GlobalPalette  key.Binding
 	Sessions       key.Binding
+	Settings       key.Binding
 }
 
 // DefaultKeyMap returns the default keybindings using the given config.
@@ -57,6 +58,10 @@ func DefaultKeyMap(cfg config.KeybindsConfig) KeyMap {
 		Sessions: key.NewBinding(
 			key.WithKeys("R"),
 			key.WithHelp("R", "listening sessions"),
+		),
+		Settings: key.NewBinding(
+			key.WithKeys(","),
+			key.WithHelp(",", "settings"),
 		),
 	}
 }

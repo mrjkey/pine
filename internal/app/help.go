@@ -13,6 +13,7 @@ func helpGroups() []components.HelpGroup {
 				{Key: "enter / →", Desc: "open / select"},
 				{Key: "?", Desc: "toggle help"},
 				{Key: "R", Desc: "listening sessions"},
+				{Key: ",", Desc: "settings (skip time, speed)"},
 			},
 		},
 		{
