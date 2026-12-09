@@ -1,8 +1,11 @@
+A terminal Audiobookshelf client (Go, bubbletea, libmpv): the user's fork of `Thelost77/pine`
+(remote `upstream`), which their waybar book widget drives.
+
 @AGENTS.md
 
 ## This fork
 
-The user's fork of `Thelost77/pine` (remote `upstream`). The rules above apply.
+The rules in AGENTS.md apply.
 
 - Work on `main` only; push to `origin` when done.
 - Install for the user: `go build -o ~/.local/bin/pine .`. They restart pine with
