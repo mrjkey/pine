@@ -61,19 +61,30 @@ func (b *Bridge) send(msg tea.Msg) {
 	}
 }
 
+// SkipSeek returns how far Next seeks forward and Previous seeks backward, in
+// seconds. The bridge calls it on each Next and Previous, from the goroutine
+// of the D-Bus server, so it must be safe for concurrent use.
+type SkipSeek func() (forward, backward float64)
+
+// FixedSkipSeek seeks the same amount in both directions.
+func FixedSkipSeek(seconds float64) SkipSeek {
+	return func() (float64, float64) { return seconds, seconds }
+}
+
 // Bind creates the MPRIS server. Its properties read from accessor, and its methods send messages via program.Send().
 // accessor is a function that returns the current ModelAccessor, called on each read.
-// If skipSeekSeconds is more than 0, Next and Previous seek by that amount (non-standard MPRIS)
-// and do not change the track.
-func (b *Bridge) Bind(accessor func() ModelAccessor, skipSeekSeconds float64) {
-	if skipSeekSeconds > 0 {
+// With a skip, Next and Previous seek by its amounts (non-standard MPRIS) and do not
+// change the track. With a nil skip they change the track.
+func (b *Bridge) Bind(accessor func() ModelAccessor, skip SkipSeek) {
+	if skip != nil {
 		appAccessor := accessor
 		accessor = func() ModelAccessor { return skipSeekAccessor{appAccessor()} }
 	}
 	actions := PlayerActions{
 		Next: func() error {
-			if skipSeekSeconds > 0 {
-				b.send(SeekRelativeMsg{OffsetSeconds: skipSeekSeconds})
+			if skip != nil {
+				forward, _ := skip()
+				b.send(SeekRelativeMsg{OffsetSeconds: forward})
 				// DE media key daemons (GNOME, KDE, BlueZ) debounce "Next" keypresses by
 				// blocking until the track metadata (mpris:trackid) changes. Since we repurpose
 				// Next/Previous for seeking, the track doesn't change, causing a 5s timeout delay.
@@ -84,8 +95,9 @@ func (b *Bridge) Bind(accessor func() ModelAccessor, skipSeekSeconds float64) {
 			return nil
 		},
 		Previous: func() error {
-			if skipSeekSeconds > 0 {
-				b.send(SeekRelativeMsg{OffsetSeconds: -skipSeekSeconds})
+			if skip != nil {
+				_, backward := skip()
+				b.send(SeekRelativeMsg{OffsetSeconds: -backward})
 				return errSkipSeek
 			}
 			b.send(PreviousMsg{})

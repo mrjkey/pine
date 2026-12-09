@@ -26,6 +26,10 @@ const (
 type PlayerConfig struct {
 	Speed       float64 `toml:"speed"`
 	SeekSeconds int     `toml:"seek_seconds"`
+	// The skip of the seek keys in each direction. A key that the file does
+	// not set takes the value of seek_seconds.
+	SeekForwardSeconds  int `toml:"seek_forward_seconds"`
+	SeekBackwardSeconds int `toml:"seek_backward_seconds"`
 }
 
 type KeybindsConfig struct {
@@ -57,8 +61,10 @@ type Config struct {
 func Default() Config {
 	return Config{
 		Player: PlayerConfig{
-			Speed:       1.0,
-			SeekSeconds: 10,
+			Speed:               1.0,
+			SeekSeconds:         10,
+			SeekForwardSeconds:  10,
+			SeekBackwardSeconds: 10,
 		},
 		Theme: ui.DefaultTheme(),
 		Keybinds: KeybindsConfig{
@@ -108,6 +114,18 @@ func Load(path string) (Config, error) {
 	}
 	if cfg.Player.SeekSeconds <= 0 {
 		return Config{}, fmt.Errorf("player.seek_seconds is %d: it must be more than 0", cfg.Player.SeekSeconds)
+	}
+	if !metadata.IsDefined("player", "seek_forward_seconds") {
+		cfg.Player.SeekForwardSeconds = cfg.Player.SeekSeconds
+	}
+	if !metadata.IsDefined("player", "seek_backward_seconds") {
+		cfg.Player.SeekBackwardSeconds = cfg.Player.SeekSeconds
+	}
+	if cfg.Player.SeekForwardSeconds <= 0 {
+		return Config{}, fmt.Errorf("player.seek_forward_seconds is %d: it must be more than 0", cfg.Player.SeekForwardSeconds)
+	}
+	if cfg.Player.SeekBackwardSeconds <= 0 {
+		return Config{}, fmt.Errorf("player.seek_backward_seconds is %d: it must be more than 0", cfg.Player.SeekBackwardSeconds)
 	}
 	changed, err := ensurePlaybackIdentity(&cfg)
 	if err != nil {

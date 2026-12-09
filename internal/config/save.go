@@ -14,7 +14,8 @@ import (
 )
 
 // SavePlayer writes the values of the [player] table to the config file at
-// path. It changes only the lines of speed and seek_seconds: the other lines,
+// path. It changes only the lines of speed, seek_forward_seconds and
+// seek_backward_seconds (seek_seconds stays as it is): the other lines,
 // comments and the order of the file stay as they are. A missing key goes
 // below the [player] header, and a missing table goes at the end of the file.
 // A missing file is created. An empty path writes nothing.
@@ -25,8 +26,9 @@ func SavePlayer(path string, p PlayerConfig) error {
 	if s := p.Speed; math.IsNaN(s) || s < minSpeed || s > maxSpeed {
 		return fmt.Errorf("player.speed is %v: it must be from %v to %v", s, minSpeed, maxSpeed)
 	}
-	if p.SeekSeconds <= 0 {
-		return fmt.Errorf("player.seek_seconds is %d: it must be more than 0", p.SeekSeconds)
+	if p.SeekForwardSeconds <= 0 || p.SeekBackwardSeconds <= 0 {
+		return fmt.Errorf("player seek seconds are %d forward and %d backward: they must be more than 0",
+			p.SeekForwardSeconds, p.SeekBackwardSeconds)
 	}
 
 	data, err := os.ReadFile(path)
@@ -34,8 +36,9 @@ func SavePlayer(path string, p PlayerConfig) error {
 		return err
 	}
 	out := setPlayerValues(data, map[string]string{
-		"speed":        formatFloat(p.Speed),
-		"seek_seconds": strconv.Itoa(p.SeekSeconds),
+		"speed":                 formatFloat(p.Speed),
+		"seek_forward_seconds":  strconv.Itoa(p.SeekForwardSeconds),
+		"seek_backward_seconds": strconv.Itoa(p.SeekBackwardSeconds),
 	})
 
 	// The result must still be a valid config with the new values.
@@ -43,8 +46,9 @@ func SavePlayer(path string, p PlayerConfig) error {
 	if _, err := toml.Decode(string(out), &check); err != nil {
 		return fmt.Errorf("config after the change is not valid TOML: %w", err)
 	}
-	if check.Player.Speed != p.Speed || check.Player.SeekSeconds != p.SeekSeconds {
-		return fmt.Errorf("config after the change has speed %v and seek_seconds %d", check.Player.Speed, check.Player.SeekSeconds)
+	if check.Player.Speed != p.Speed || check.Player.SeekForwardSeconds != p.SeekForwardSeconds ||
+		check.Player.SeekBackwardSeconds != p.SeekBackwardSeconds {
+		return fmt.Errorf("config after the change has %+v, want %+v", check.Player, p)
 	}
 	return writeFileAtomic(path, out)
 }
@@ -75,7 +79,7 @@ func setPlayerValues(data []byte, values map[string]string) []byte {
 		}
 	}
 
-	order := []string{"speed", "seek_seconds"}
+	order := []string{"speed", "seek_forward_seconds", "seek_backward_seconds"}
 	if header < 0 {
 		for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
 			lines = lines[:len(lines)-1]
@@ -111,8 +115,13 @@ func setPlayerValues(data []byte, values map[string]string) []byte {
 		}
 	}
 	if len(missing) > 0 {
-		rest := append(missing, lines[header+1:]...)
-		lines = append(lines[:header+1], rest...)
+		// After the last line of the table that is not empty.
+		at := end
+		for at > header+1 && strings.TrimSpace(lines[at-1]) == "" {
+			at--
+		}
+		rest := append(missing, lines[at:]...)
+		lines = append(lines[:at:at], rest...)
 	}
 	return []byte(strings.Join(lines, newline))
 }

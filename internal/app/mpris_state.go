@@ -18,6 +18,16 @@ type MprisState struct {
 	volume        int
 	speed         float64
 	queueLength   int
+	skipForward   float64
+	skipBackward  float64
+}
+
+// SkipSeek returns the seek of MPRIS Next and Previous, in seconds: the
+// skip amounts of the config. It is an mpris.SkipSeek.
+func (s *MprisState) SkipSeek() (forward, backward float64) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.skipForward, s.skipBackward
 }
 
 // Update runs fn with the write lock held. fn must not call the getter methods

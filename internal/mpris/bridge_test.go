@@ -12,7 +12,7 @@ import (
 
 func TestBridgeMapsPlaybackActionsToExplicitMessages(t *testing.T) {
 	bridge := NewBridge(nil, "spruce")
-	bridge.Bind(accessorFn(&mockAccessor{}), 0)
+	bridge.Bind(accessorFn(&mockAccessor{}), nil)
 
 	for _, tt := range []struct {
 		name   string
@@ -37,7 +37,7 @@ func TestBridgeMapsPlaybackActionsToExplicitMessages(t *testing.T) {
 
 func TestBridgeSkipsTrackOnNextAndPreviousByDefault(t *testing.T) {
 	bridge := NewBridge(nil, "spruce")
-	bridge.Bind(accessorFn(&mockAccessor{}), 0)
+	bridge.Bind(accessorFn(&mockAccessor{}), nil)
 
 	if err := bridge.server.actions.Next(); err != nil {
 		t.Fatalf("Next() error: %v", err)
@@ -55,7 +55,7 @@ func TestBridgeSkipsTrackOnNextAndPreviousByDefault(t *testing.T) {
 
 func TestBridgeSeeksOnNextAndPreviousWithSkipSeekSeconds(t *testing.T) {
 	bridge := NewBridge(nil, "pine")
-	bridge.Bind(accessorFn(&mockAccessor{}), 10)
+	bridge.Bind(accessorFn(&mockAccessor{}), FixedSkipSeek(10))
 
 	// The error return stops the desktop wait for a track change.
 	if err := bridge.server.actions.Next(); err == nil {
@@ -74,7 +74,7 @@ func TestBridgeSeeksOnNextAndPreviousWithSkipSeekSeconds(t *testing.T) {
 
 func TestBridgeSetPositionAcceptsThePublishedTrackID(t *testing.T) {
 	bridge := NewBridge(nil, "spruce")
-	bridge.Bind(accessorFn(&mockAccessor{title: "Song", itemID: "t-1"}), 0)
+	bridge.Bind(accessorFn(&mockAccessor{title: "Song", itemID: "t-1"}), nil)
 
 	metadata, dbusErr := bridge.server.get(playerInterface, "Metadata")
 	if dbusErr != nil {
@@ -113,7 +113,7 @@ func TestBridgeSetPositionIgnoresStaleAndOutOfRangeRequests(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			bridge := NewBridge(nil, "spruce")
-			bridge.Bind(accessorFn(tt.accessor), 0)
+			bridge.Bind(accessorFn(tt.accessor), nil)
 
 			position := 30 * time.Second
 			if tt.position != 0 {
@@ -134,7 +134,7 @@ func TestBridgeSetPositionIgnoresStaleAndOutOfRangeRequests(t *testing.T) {
 
 func TestBridgeValidatesRateAndVolume(t *testing.T) {
 	bridge := NewBridge(nil, "spruce")
-	bridge.Bind(accessorFn(&mockAccessor{}), 0)
+	bridge.Bind(accessorFn(&mockAccessor{}), nil)
 
 	for _, tt := range []struct {
 		name     string
@@ -195,7 +195,7 @@ func TestBridgeSkipSeekReportsNextAndPreviousAsSeeks(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			bridge := NewBridge(nil, "pine")
-			bridge.Bind(accessorFn(tt.accessor), 10)
+			bridge.Bind(accessorFn(tt.accessor), FixedSkipSeek(10))
 
 			for _, property := range []string{"CanGoNext", "CanGoPrevious"} {
 				value, err := bridge.server.get(playerInterface, property)

@@ -330,7 +330,7 @@ func (m Model) viewHints() string {
 	var playerParts []string
 	if m.isPlaying() && !capturesKeys {
 		playerParts = append(playerParts, key("space", "pause"))
-		playerParts = append(playerParts, key("h/l", fmt.Sprintf("±%ds", m.config.Player.SeekSeconds)))
+		playerParts = append(playerParts, key("h/l", fmt.Sprintf("−%ds/+%ds", m.config.Player.SeekBackwardSeconds, m.config.Player.SeekForwardSeconds)))
 		playerParts = append(playerParts, key("-/+", "speed"))
 		playerParts = append(playerParts, key("[/]", "vol"))
 		playerParts = append(playerParts, key("S", "sleep"))

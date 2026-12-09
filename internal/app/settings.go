@@ -18,7 +18,8 @@ import (
 type settingsField int
 
 const (
-	settingSeek settingsField = iota
+	settingSkipBack settingsField = iota
+	settingSkipForward
 	settingSpeed
 	numSettings
 )
@@ -76,8 +77,10 @@ func (m Model) handleSettingsKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 func (m Model) changeSetting(dir int) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 	switch settingsField(m.settingsIndex) {
-	case settingSeek:
-		m.config.Player.SeekSeconds = stepChoice(seekChoices, m.config.Player.SeekSeconds, dir)
+	case settingSkipBack:
+		m.config.Player.SeekBackwardSeconds = stepChoice(seekChoices, m.config.Player.SeekBackwardSeconds, dir)
+	case settingSkipForward:
+		m.config.Player.SeekForwardSeconds = stepChoice(seekChoices, m.config.Player.SeekForwardSeconds, dir)
 	case settingSpeed:
 		speed := stepSpeed(m.config.Player.Speed, dir)
 		m.config.Player.Speed = speed
@@ -87,6 +90,9 @@ func (m Model) changeSetting(dir int) (tea.Model, tea.Cmd) {
 		m, cmd = m.setSpeed(speed)
 		cmds = append(cmds, cmd)
 	}
+	// MPRIS Next and Previous (media keys, waybar) read the skip amounts
+	// from the shared state.
+	m.syncMprisState()
 	m.settingsStatus = "Saving…"
 	path, player := m.config.Path, m.config.Player
 	cmds = append(cmds, func() tea.Msg {
@@ -165,8 +171,10 @@ func (m Model) viewSettingsOverlay() string {
 	rows := []struct {
 		label, value, help string
 	}{
-		{"Skip time", fmt.Sprintf("%d s", m.config.Player.SeekSeconds),
-			fmt.Sprintf("how far %s / %s jump", m.config.Keybinds.SeekBackward, m.config.Keybinds.SeekForward)},
+		{"Skip back", fmt.Sprintf("%d s", m.config.Player.SeekBackwardSeconds),
+			fmt.Sprintf("how far %s jumps back", m.config.Keybinds.SeekBackward)},
+		{"Skip ahead", fmt.Sprintf("%d s", m.config.Player.SeekForwardSeconds),
+			fmt.Sprintf("how far %s jumps ahead", m.config.Keybinds.SeekForward)},
 		{"Speed", formatSpeed(m.config.Player.Speed), "now, and when pine starts"},
 	}
 

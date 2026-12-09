@@ -96,7 +96,7 @@ func TestServerOnSessionBus(t *testing.T) {
 	}
 	bridge := NewBridge(nil, "pinetest")
 	// With a skip of 10 seconds, Next and Previous seek and return an error.
-	bridge.Bind(accessorFn(state), 10)
+	bridge.Bind(accessorFn(state), FixedSkipSeek(10))
 	server := bridge.Server()
 	listenErr := make(chan error, 1)
 	go func() { listenErr <- server.Listen() }()

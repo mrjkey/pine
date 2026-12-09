@@ -203,7 +203,7 @@ func (m *Model) SetProgram(p *tea.Program) {
 	state := m.mprisState
 	m.mprisBridge.Bind(func() mpris.ModelAccessor {
 		return state
-	}, 0)
+	}, nil)
 	m.mprisBridge.Start()
 }
 

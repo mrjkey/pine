@@ -198,9 +198,11 @@ type mprisLink struct {
 func (m *Model) SetProgram(p *tea.Program) {
 	bridge := mpris.NewBridge(p, "pine")
 	state := m.mprisState
+	// The skip amounts can change in the settings overlay: read them from
+	// the shared state on each Next and Previous.
 	bridge.Bind(func() mpris.ModelAccessor {
 		return state
-	}, float64(m.config.Player.SeekSeconds))
+	}, state.SkipSeek)
 	m.mprisLink.bridge = bridge
 	bridge.Start()
 }
@@ -337,6 +339,8 @@ func (m *Model) syncMprisState() {
 		s.volume = m.player.Volume
 		s.speed = m.player.Speed
 		s.queueLength = len(m.queue)
+		s.skipForward = float64(m.config.Player.SeekForwardSeconds)
+		s.skipBackward = float64(m.config.Player.SeekBackwardSeconds)
 	})
 }
 
@@ -1026,10 +1030,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			// Handle seek keys with offset conversion (player model doesn't know about track offsets)
 			if key.Matches(msg, m.player.SeekForwardKey()) {
-				return m.handleSeek(float64(m.config.Player.SeekSeconds))
+				return m.handleSeek(float64(m.config.Player.SeekForwardSeconds))
 			}
 			if key.Matches(msg, m.player.SeekBackKey()) {
-				return m.handleSeek(-float64(m.config.Player.SeekSeconds))
+				return m.handleSeek(-float64(m.config.Player.SeekBackwardSeconds))
 			}
 			pm, pcmd := m.player.Update(msg)
 			m.player = pm
@@ -1488,9 +1492,9 @@ func (m Model) handlePaletteAction(action components.PaletteAction, payload, lib
 		}
 		return m, nil
 	case components.ActionSeekForward:
-		return m.handleSeek(float64(m.config.Player.SeekSeconds))
+		return m.handleSeek(float64(m.config.Player.SeekForwardSeconds))
 	case components.ActionSeekBackward:
-		return m.handleSeek(-float64(m.config.Player.SeekSeconds))
+		return m.handleSeek(-float64(m.config.Player.SeekBackwardSeconds))
 	// The speed keys and MPRIS can set a speed out of the range of the
 	// palette, 0.25 to 3.0. Speed Up never lowers a speed, and Speed Down
 	// never raises one.

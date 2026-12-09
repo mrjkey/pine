@@ -53,7 +53,7 @@ func listenMpris(t *testing.T, m *Model) <-chan int64 {
 
 	bridge := mpris.NewBridge(nil, "spruce")
 	state := m.mprisState
-	bridge.Bind(func() mpris.ModelAccessor { return state }, 0)
+	bridge.Bind(func() mpris.ModelAccessor { return state }, nil)
 	m.mprisBridge = bridge
 	server := bridge.Server()
 	go func() { _ = server.Listen() }()

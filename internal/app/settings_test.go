@@ -81,8 +81,8 @@ func TestSettingsOpenWithComma(t *testing.T) {
 	if !m.settingsVisible {
 		t.Fatal("settings overlay not visible after ','")
 	}
-	if !strings.Contains(m.viewSettingsOverlay(), "Skip time") {
-		t.Fatalf("overlay has no Skip time row:\n%s", m.viewSettingsOverlay())
+	if !strings.Contains(m.viewSettingsOverlay(), "Skip ahead") {
+		t.Fatalf("overlay has no Skip ahead row:\n%s", m.viewSettingsOverlay())
 	}
 	m, _ = press(t, m, tea.KeyMsg{Type: tea.KeyEsc})
 	if m.settingsVisible {
@@ -90,24 +90,29 @@ func TestSettingsOpenWithComma(t *testing.T) {
 	}
 }
 
-func TestSettingsChangeSkipTimeAppliesAndSaves(t *testing.T) {
+func TestSettingsChangeSkipTimesAppliesAndSaves(t *testing.T) {
 	m, path := newSettingsTestModel(t)
 	m, _ = press(t, m, runeKey(','))
-	m, cmd := press(t, m, runeKey('l'))
-	if m.config.Player.SeekSeconds != 15 {
-		t.Fatalf("SeekSeconds = %d, want 15", m.config.Player.SeekSeconds)
-	}
+	// Skip back: 10 -> 5.
+	m, cmd := press(t, m, runeKey('h'))
+	m = applySave(t, m, cmd)
+	// Skip ahead: 10 -> 15 -> 20.
+	m, _ = press(t, m, runeKey('j'))
+	m, cmd = press(t, m, runeKey('l'))
 	m = applySave(t, m, cmd)
 	m, cmd = press(t, m, tea.KeyMsg{Type: tea.KeyRight})
 	m = applySave(t, m, cmd)
-	if m.config.Player.SeekSeconds != 20 {
-		t.Fatalf("SeekSeconds = %d, want 20", m.config.Player.SeekSeconds)
+	if m.config.Player.SeekBackwardSeconds != 5 || m.config.Player.SeekForwardSeconds != 20 {
+		t.Fatalf("backward %d, forward %d, want 5 and 20", m.config.Player.SeekBackwardSeconds, m.config.Player.SeekForwardSeconds)
+	}
+	if fwd, back := m.mprisState.SkipSeek(); fwd != 20 || back != 5 {
+		t.Fatalf("MPRIS skip = %v/%v, want 20/5", fwd, back)
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(data), "# mine\n[player]\n  speed = 1.0\n  seek_seconds = 20\n") {
+	if !strings.Contains(string(data), "# mine\n[player]\n  speed = 1.0\n  seek_seconds = 10\n  seek_forward_seconds = 20\n  seek_backward_seconds = 5\n") {
 		t.Fatalf("config file:\n%s", data)
 	}
 	if !strings.HasPrefix(m.settingsStatus, "Saved to ") {
@@ -118,7 +123,7 @@ func TestSettingsChangeSkipTimeAppliesAndSaves(t *testing.T) {
 func TestSettingsChangeSpeedSetsPlayerSpeed(t *testing.T) {
 	m, path := newSettingsTestModel(t)
 	m, _ = press(t, m, runeKey(','))
-	m, _ = press(t, m, runeKey('j'))
+	m, _ = press(t, m, runeKey('k')) // wraps from the first row to Speed
 	m, cmd := press(t, m, runeKey('l'))
 	if m.config.Player.Speed != 1.05 || m.player.Speed != 1.05 {
 		t.Fatalf("config speed %v, player speed %v, want 1.05", m.config.Player.Speed, m.player.Speed)
@@ -202,12 +207,42 @@ func TestHintsSplitPlayerKeysOntoSecondLine(t *testing.T) {
 	}
 	m.sessionID = "sess-123"
 	m.player.Playing = true
-	m.config.Player.SeekSeconds = 15
+	m.config.Player.SeekBackwardSeconds = 10
+	m.config.Player.SeekForwardSeconds = 30
 	lines := strings.Split(m.viewHints(), "\n")
 	if len(lines) != 2 {
 		t.Fatalf("hints while playing have %d lines, want 2", len(lines))
 	}
-	if strings.Contains(lines[0], "pause") || !strings.Contains(lines[1], "pause") || !strings.Contains(lines[1], "±15s") {
+	if strings.Contains(lines[0], "pause") || !strings.Contains(lines[1], "pause") || !strings.Contains(lines[1], "−10s/+30s") {
 		t.Fatalf("player keys not on the second line:\n%s", strings.Join(lines, "\n"))
+	}
+}
+
+func TestSeekKeysUseTheirDirection(t *testing.T) {
+	for _, tt := range []struct {
+		key  rune
+		want float64
+	}{{'l', 130}, {'h', 95}} {
+		mp := &mockPlayer{position: 100, duration: 3600}
+		cfg := config.Default()
+		cfg.Player.SeekForwardSeconds = 30
+		cfg.Player.SeekBackwardSeconds = 5
+		client := cache.NewClient(abs.NewClient("http://test", "tok"), nil)
+		m := NewWithPlayer(cfg, nil, client, nil, mp)
+		m.screen = ScreenHome
+		m.sessionID = "sess-abc"
+		m.itemID = "item-001"
+		m.player.Playing = true
+		m.player.Position = 100
+		m.player.Duration = 3600
+		m, cmd := press(t, m, runeKey(tt.key))
+		collectMsgs(cmd)
+		mp.mu.Lock()
+		got := mp.position
+		mp.mu.Unlock()
+		if got != tt.want {
+			t.Errorf("%c from 100 s: player at %v, want %v", tt.key, got, tt.want)
+		}
+		_ = m
 	}
 }
