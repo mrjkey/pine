@@ -110,6 +110,15 @@ type SessionSyncedMsg struct {
 	Err          error
 }
 
+// ResumeCheckedMsg carries the position that the server has for the item that
+// plays, at a resume. Check and Generation tie it to that resume.
+type ResumeCheckedMsg struct {
+	Check      uint64
+	Generation uint64
+	Position   float64
+	Err        error
+}
+
 // PlaybackErrorMsg carries an error from the playback lifecycle.
 type PlaybackErrorMsg struct {
 	Err error

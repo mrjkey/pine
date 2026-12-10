@@ -142,7 +142,7 @@ func TestGetMediaProgressHTTP(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient(srv.URL, "tok")
-	progress, err := c.GetMediaProgress(context.Background(), "li-001")
+	progress, err := c.GetMediaProgress(context.Background(), "li-001", "")
 	if err != nil {
 		t.Fatalf("GetMediaProgress() error: %v", err)
 	}
@@ -167,7 +167,7 @@ func TestGetMediaProgressNotFoundReturnsError(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient(srv.URL, "tok")
-	_, err := c.GetMediaProgress(context.Background(), "li-404")
+	_, err := c.GetMediaProgress(context.Background(), "li-404", "")
 	if err == nil {
 		t.Fatal("expected error for 404 response")
 	}

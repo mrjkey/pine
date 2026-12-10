@@ -148,11 +148,7 @@ func (m Model) hasActiveFilter() bool {
 func (m Model) handlePlayCmd(msg detail.PlayCmd) (Model, tea.Cmd) {
 	// Same book already playing → toggle pause
 	if m.isPlaying() && m.itemID == msg.Item.ID && m.episodeID == "" {
-		m.player.Playing = !m.player.Playing
-		if m.mpv != nil {
-			return m, player.SetPauseCmd(m.mpv, !m.player.Playing)
-		}
-		return m, nil
+		return m.setPlaying(!m.player.Playing)
 	}
 
 	if m.client == nil {
@@ -206,11 +202,7 @@ func (m Model) handlePlayCmd(msg detail.PlayCmd) (Model, tea.Cmd) {
 func (m Model) handlePlayEpisodeCmd(msg detail.PlayEpisodeCmd) (Model, tea.Cmd) {
 	// Same episode already playing → toggle pause
 	if m.isPlaying() && m.itemID == msg.Item.ID && m.episodeID == msg.Episode.ID {
-		m.player.Playing = !m.player.Playing
-		if m.mpv != nil {
-			return m, player.SetPauseCmd(m.mpv, !m.player.Playing)
-		}
-		return m, nil
+		return m.setPlaying(!m.player.Playing)
 	}
 
 	if m.client == nil {
@@ -273,6 +265,9 @@ func (m Model) handlePlaySessionMsg(msg PlaySessionMsg) (Model, tea.Cmd) {
 
 	bookPos := msg.Session.CurrentTime + m.trackStartOffset
 	m.lastSyncPos = msg.Session.SyncedTime
+	m.lastSentPos = msg.Session.SyncedTime
+	m.resumeChecking = false
+	m.positionChosen = false
 
 	// Update player model title/state
 	m.player, _ = m.player.Update(player.StartPlayMsg{Title: msg.Session.Title})
@@ -435,7 +430,7 @@ func (m Model) handlePositionMsg(msg player.PositionMsg) (Model, tea.Cmd) {
 		}
 		// Still update playing state and emit MPRIS signals
 		wasPlaying := m.player.Playing
-		m.player.Playing = !msg.Paused
+		m.player.Playing = !msg.Paused || m.resumeChecking
 		var mprisCmds []tea.Cmd
 		if wasPlaying != m.player.Playing {
 			m.syncMprisState()
@@ -449,7 +444,7 @@ func (m Model) handlePositionMsg(msg player.PositionMsg) (Model, tea.Cmd) {
 
 	m.player.Position = bookPos
 	wasPlaying := m.player.Playing
-	m.player.Playing = !msg.Paused
+	m.player.Playing = !msg.Paused || m.resumeChecking
 	// MPRIS clients read the position from the state.
 	m.syncMprisState()
 	var mprisCmds []tea.Cmd
@@ -918,11 +913,14 @@ func (m Model) handleSyncTick(msg SyncTickMsg) (Model, tea.Cmd) {
 
 	// A sync with an old position overwrites a newer position that a second
 	// device wrote. So no sync goes out while nothing changed.
-	if client != nil && m.hasUnsyncedProgress() {
+	// While a resume reads the position of the server, pine does not know yet
+	// if its own position is the newest.
+	if client != nil && m.hasUnsyncedProgress() && !m.resumeChecking {
 		// The server adds the timeListened of each sync to the session. So the
 		// sync takes the listening time, and handleSessionSynced gives it back
 		// if the sync fails.
 		m.timeListened = 0
+		m.lastSentPos = currentTime
 		cmds = append(cmds, syncSessionCmd(client, m.playbackDevice(), sessionID, itemID, episodeID, currentTime, timeListened))
 	}
 
@@ -980,6 +978,11 @@ func (m Model) handleSessionSynced(msg SessionSyncedMsg) Model {
 		return m
 	}
 	m.lastSyncPos = msg.CurrentTime
+	if math.Abs(m.player.Position-msg.CurrentTime) < syncMinChange {
+		// The server has the chosen position, so a different position on the
+		// server is newer.
+		m.positionChosen = false
+	}
 	return m
 }
 

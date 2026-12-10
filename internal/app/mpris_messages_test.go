@@ -119,7 +119,9 @@ func TestMprisPauseAndPlayMsgSendTheStateToThePlayer(t *testing.T) {
 	}
 
 	result, cmd = m.Update(mpris.PlayMsg{})
-	feedCmd(result.(Model), cmd)
+	// The resume asks the server first, and then starts the player.
+	_, cmd = feedCmdWithin(result.(Model), cmd, slowCmdWait)
+	runCmdToEnd(cmd)
 	if paused, _ := mp.GetPaused(); paused {
 		t.Error("PlayMsg should resume the player")
 	}

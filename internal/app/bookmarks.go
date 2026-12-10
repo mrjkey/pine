@@ -288,6 +288,9 @@ func (m Model) seekToChapter(target float64, ok bool) (Model, tea.Cmd) {
 // and starts a new session so ABS picks the correct track. An episode has one
 // track, so a seek in an episode always seeks mpv.
 func (m Model) seekToBookGlobalPosition(bookPos float64) (Model, tea.Cmd) {
+	if !m.player.Playing || m.resumeChecking {
+		m.positionChosen = true
+	}
 	trackDur := m.trackDuration
 	if trackDur == 0 {
 		trackDur = m.player.Duration
@@ -324,5 +327,10 @@ func (m Model) handleSeek(seconds float64) (Model, tea.Cmd) {
 	if m.player.Duration > 0 && target > m.player.Duration {
 		target = m.player.Duration
 	}
-	return m.seekToBookGlobalPosition(target)
+	// A skip starts at the position of pine, which can be old. So it does not
+	// choose a position against the server.
+	chosen := m.positionChosen
+	m, cmd := m.seekToBookGlobalPosition(target)
+	m.positionChosen = chosen
+	return m, cmd
 }

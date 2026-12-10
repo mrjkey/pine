@@ -59,12 +59,22 @@ type Model struct {
 	player       player.Model
 
 	// Playback session state
-	sessionID             string
-	itemID                string
-	episodeID             string
-	timeListened          float64
-	lastPlayingTick       time.Time
-	lastSyncPos           float64
+	sessionID       string
+	itemID          string
+	episodeID       string
+	timeListened    float64
+	lastPlayingTick time.Time
+	lastSyncPos     float64
+	// lastSentPos is the position of the last sync that pine sent. The answer
+	// can still be on its way.
+	lastSentPos float64
+	// resumeChecking is true while a resume reads the position of the server
+	// (resume.go). resumeCheck counts these reads.
+	resumeChecking bool
+	resumeCheck    uint64
+	// positionChosen is true after a jump to a chapter, a bookmark, or a
+	// session while the player is paused, until the server has that position.
+	positionChosen        bool
 	playGeneration        uint64
 	chapters              []abs.Chapter
 	chapterOverlayVisible bool
@@ -220,12 +230,7 @@ func (m Model) setMprisPlaying(playing bool) (Model, tea.Cmd) {
 	if !m.isPlaying() || m.player.Playing == playing {
 		return m, nil
 	}
-	m.player.Playing = playing
-	m.syncMprisState()
-	if m.mpv != nil {
-		return m, tea.Batch(m.mprisPlayPauseCmd(), player.SetPauseCmd(m.mpv, !m.player.Playing))
-	}
-	return m, m.mprisPlayPauseCmd()
+	return m.setPlaying(playing)
 }
 
 func (m *Model) mprisPlaybackCmd() tea.Cmd {
@@ -787,6 +792,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case SystemSleepMsg:
 		return m.handleSystemSleep(msg)
 
+	case ResumeCheckedMsg:
+		return m.handleResumeChecked(msg)
+
 	case SessionSyncedMsg:
 		return m.handleSessionSynced(msg), nil
 
@@ -1035,6 +1043,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if key.Matches(msg, m.player.SeekBackKey()) {
 				return m.handleSeek(-float64(m.config.Player.SeekBackwardSeconds))
 			}
+			if key.Matches(msg, m.player.PlayPauseKey()) {
+				return m.setPlaying(!m.player.Playing)
+			}
 			pm, pcmd := m.player.Update(msg)
 			m.player = pm
 			if pcmd != nil {
@@ -1168,6 +1179,9 @@ func (m *Model) clearPlaybackSessionState() {
 	m.episodeID = ""
 	m.timeListened = 0
 	m.lastSyncPos = 0
+	m.lastSentPos = 0
+	m.resumeChecking = false
+	m.positionChosen = false
 	m.chapters = nil
 	m.resetChapterOverlay()
 	m.captionCues = nil
@@ -1483,12 +1497,7 @@ func (m Model) handlePaletteAction(action components.PaletteAction, payload, lib
 		return m.openSessions(sessions.Target{})
 	case components.ActionTogglePlay:
 		if m.isPlaying() {
-			m.player.Playing = !m.player.Playing
-			m.syncMprisState()
-			if m.mpv != nil {
-				return m, tea.Batch(m.mprisPlayPauseCmd(), player.SetPauseCmd(m.mpv, !m.player.Playing))
-			}
-			return m, m.mprisPlayPauseCmd()
+			return m.setPlaying(!m.player.Playing)
 		}
 		return m, nil
 	case components.ActionSeekForward:

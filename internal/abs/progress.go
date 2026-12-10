@@ -57,10 +57,9 @@ func (c *Client) UpdatePosition(ctx context.Context, itemID, episodeID string, c
 }
 
 // GetMediaProgress returns the user's media progress for a specific library
-// item. ABS gives no bookmarks in this response: GetBookmarks reads them.
-func (c *Client) GetMediaProgress(ctx context.Context, itemID string) (*MediaProgressWithBookmarks, error) {
-	path := fmt.Sprintf("/api/me/progress/%s", itemID)
-	resp, err := c.do(ctx, http.MethodGet, path, nil)
+// item, or for a podcast episode if episodeID is not empty. ABS gives no bookmarks in this response: GetBookmarks reads them.
+func (c *Client) GetMediaProgress(ctx context.Context, itemID, episodeID string) (*MediaProgressWithBookmarks, error) {
+	resp, err := c.do(ctx, http.MethodGet, progressPath(itemID, episodeID), nil)
 	if err != nil {
 		return nil, fmt.Errorf("get media progress: %w", err)
 	}
